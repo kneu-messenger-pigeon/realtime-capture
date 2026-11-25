@@ -24,7 +24,7 @@ STATIC_HOSTNAME=$(cat public-urls/staticHostname)
 
 
 
-AWS_REGION=$( aws configure list | grep region | awk '{print $2}')
+AWS_REGION=$( aws configure list | grep region | awk '{print $3}')
 >&2 echo "done AWS_REGION: ${AWS_REGION}"
 ### ------------------------------------------------------------------------------ ###
 
