@@ -3,8 +3,6 @@ public/*
 public-urls/*
 !public/public-urls/.gitkeep
 node_modules/
-vars-*.toml
-.serverless
 coverage
 .tmp.start.env-vars
 .tmp.finish.env-vars
