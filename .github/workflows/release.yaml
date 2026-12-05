@@ -118,29 +118,6 @@ jobs:
       - name: Install node packages
         run: npm ci --omit=dev --no-audit
 
-      # One-time migration: CloudFormation can't delete a non-empty bucket, so empty the legacy
-      # Serverless deployment bucket before the stack update removes it.
-      # No-op once the stack has no ServerlessDeploymentBucketName output; this step and the check below can then be removed.
-      - name: Empty legacy Serverless deployment bucket
-        run: |
-          LEGACY_BUCKET=$(
-            aws cloudformation describe-stacks --stack-name "$STACK_NAME" --output text \
-              --query "Stacks[0].Outputs[?OutputKey=='ServerlessDeploymentBucketName'].OutputValue" \
-            || true
-          )
-          if [ -z "$LEGACY_BUCKET" ] || [ "$LEGACY_BUCKET" = "None" ]; then
-            echo "No legacy Serverless deployment bucket in stack $STACK_NAME"
-            exit 0
-          fi
-          echo "Emptying legacy Serverless deployment bucket $LEGACY_BUCKET"
-          aws s3 rm "s3://$LEGACY_BUCKET" --recursive
-          echo "LEGACY_BUCKET=$LEGACY_BUCKET" >> "$GITHUB_ENV"
-        env:
-          STACK_NAME: realtime-changes-${{ matrix.env }}-${{ matrix.env }}
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION }}
-
       # Stack name and STAGE tag match what Serverless Framework v3 used to deploy, so the existing stack is updated in place
       - name: Deploy AWS CloudFormation stack
         run: |
@@ -153,21 +130,6 @@ jobs:
             --no-fail-on-empty-changeset
         env:
           STAGE: ${{ matrix.env }}
-          STACK_NAME: realtime-changes-${{ matrix.env }}-${{ matrix.env }}
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION }}
-
-      # A failed resource deletion during stack cleanup doesn't fail the update, so check explicitly
-      - name: Check legacy Serverless deployment bucket was deleted
-        if: env.LEGACY_BUCKET != ''
-        run: |
-          if aws s3 ls "s3://$LEGACY_BUCKET" > /dev/null 2>&1; then
-            echo "::warning::Legacy bucket $LEGACY_BUCKET still exists after the stack update (see DELETE_FAILED in $STACK_NAME events); delete it manually"
-          else
-            echo "Legacy bucket $LEGACY_BUCKET deleted"
-          fi
-        env:
           STACK_NAME: realtime-changes-${{ matrix.env }}-${{ matrix.env }}
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
