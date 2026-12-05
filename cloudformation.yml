@@ -94,34 +94,7 @@ Resources:
       Type: String
       Value: !GetAtt ChangesConsumerUserKey.SecretAccessKey
 
-  # Legacy: artifacts bucket created by Serverless Framework, no longer used.
-  # Kept so the first CloudFormation-only deploy doesn't try to delete a non-empty bucket.
-  # To remove: empty the bucket, then delete these two resources and the ServerlessDeploymentBucketName output.
-  ServerlessDeploymentBucket:
-    Type: AWS::S3::Bucket
-    Properties:
-      BucketEncryption:
-        ServerSideEncryptionConfiguration:
-          - ServerSideEncryptionByDefault:
-              SSEAlgorithm: AES256
-
-  ServerlessDeploymentBucketPolicy:
-    Type: AWS::S3::BucketPolicy
-    Properties:
-      Bucket: !Ref ServerlessDeploymentBucket
-      PolicyDocument:
-        Statement:
-          - Action: s3:*
-            Effect: Deny
-            Principal: '*'
-            Resource:
-              - !Join ['', ['arn:', !Ref AWS::Partition, ':s3:::', !Ref ServerlessDeploymentBucket, '/*']]
-              - !Join ['', ['arn:', !Ref AWS::Partition, ':s3:::', !Ref ServerlessDeploymentBucket]]
-            Condition:
-              Bool:
-                aws:SecureTransport: false
-
-# Outputs except ServerlessDeploymentBucketName are written to wrangler.toml as Cloudflare Worker vars.
+# All outputs are written to wrangler.toml as Cloudflare Worker vars.
 Outputs:
   AwsAccessKeyId:
     Value: !Ref ChangesProducerUserKey
@@ -129,7 +102,3 @@ Outputs:
     Value: !GetAtt ChangesQueue.QueueUrl
   AwsRegion:
     Value: !Ref AWS::Region
-  ServerlessDeploymentBucketName:
-    Value: !Ref ServerlessDeploymentBucket
-    Export:
-      Name: !Sub sls-${AWS::StackName}-ServerlessDeploymentBucketName
