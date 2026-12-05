@@ -1,0 +1,135 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Realtime capture - SQS queue for realtime changes with producer and consumer IAM users
+
+# Deployed by .github/workflows/release.yaml with `aws cloudformation deploy`
+# to the stack `realtime-changes-<stage>-<stage>`. The stacks were created by Serverless Framework v3;
+# logical IDs and resource names here must stay the same as in the serverless-compiled template,
+# otherwise CloudFormation will try to replace the queues, IAM users and their access keys.
+
+Parameters:
+  Stage:
+    Type: String
+    AllowedPattern: '^[a-z0-9-]+$'
+    Description: Environment name from wrangler.toml (e.g. prod, integration-testing)
+
+Conditions:
+  IsIntegrationTesting: !Equals [!Ref Stage, integration-testing]
+
+Resources:
+  ChangesQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub realtime-changes-${Stage}-changes-queue
+      # 4 days
+      MessageRetentionPeriod: 345600
+      DelaySeconds: 2
+      VisibilityTimeout: 15
+      ReceiveMessageWaitTimeSeconds: 10
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt ChangesDeadLetterQueue.Arn
+        maxReceiveCount: 5
+
+  ChangesDeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub realtime-changes-${Stage}-queue-dead-letter
+      # 14 days
+      MessageRetentionPeriod: 1209600
+
+  ChangesProducerUser:
+    Type: AWS::IAM::User
+    Properties:
+      UserName: !Sub realtime-changes-${Stage}-producer
+      Policies:
+        - PolicyName: ExampleUserSQSPolicy
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - sqs:SendMessage
+                  - !If [IsIntegrationTesting, sqs:PurgeQueue, !Ref AWS::NoValue]
+                Resource:
+                  - !Join [':', ['arn:aws:sqs:*', !Ref AWS::AccountId, !GetAtt ChangesQueue.QueueName]]
+
+  ChangesProducerUserKey:
+    Type: AWS::IAM::AccessKey
+    Properties:
+      UserName: !Ref ChangesProducerUser
+
+  ChangesProducerUserKeySecret:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub /realtime-changes-${Stage}-producer-user/secret
+      Type: String
+      Value: !GetAtt ChangesProducerUserKey.SecretAccessKey
+
+  ChangesConsumerUser:
+    Type: AWS::IAM::User
+    Properties:
+      UserName: !Sub realtime-changes-${Stage}-consumer
+      Policies:
+        - PolicyName: ExampleUserSQSPolicy
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - sqs:ReceiveMessage
+                  - sqs:DeleteMessage
+                  - sqs:GetQueueUrl
+                  - !If [IsIntegrationTesting, sqs:PurgeQueue, !Ref AWS::NoValue]
+                Resource:
+                  - !Join [':', ['arn:aws:sqs:*', !Ref AWS::AccountId, !GetAtt ChangesQueue.QueueName]]
+
+  ChangesConsumerUserKey:
+    Type: AWS::IAM::AccessKey
+    Properties:
+      UserName: !Ref ChangesConsumerUser
+
+  ChangesConsumerUserKeySecret:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub /realtime-changes-${Stage}-consumer-user/secret
+      Type: String
+      Value: !GetAtt ChangesConsumerUserKey.SecretAccessKey
+
+  # Legacy: artifacts bucket created by Serverless Framework, no longer used.
+  # Kept so the first CloudFormation-only deploy doesn't try to delete a non-empty bucket.
+  # To remove: empty the bucket, then delete these two resources and the ServerlessDeploymentBucketName output.
+  ServerlessDeploymentBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+
+  ServerlessDeploymentBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref ServerlessDeploymentBucket
+      PolicyDocument:
+        Statement:
+          - Action: s3:*
+            Effect: Deny
+            Principal: '*'
+            Resource:
+              - !Join ['', ['arn:', !Ref AWS::Partition, ':s3:::', !Ref ServerlessDeploymentBucket, '/*']]
+              - !Join ['', ['arn:', !Ref AWS::Partition, ':s3:::', !Ref ServerlessDeploymentBucket]]
+            Condition:
+              Bool:
+                aws:SecureTransport: false
+
+# Outputs except ServerlessDeploymentBucketName are written to wrangler.toml as Cloudflare Worker vars.
+Outputs:
+  AwsAccessKeyId:
+    Value: !Ref ChangesProducerUserKey
+  AwsSqsQueueUrl:
+    Value: !GetAtt ChangesQueue.QueueUrl
+  AwsRegion:
+    Value: !Ref AWS::Region
+  ServerlessDeploymentBucketName:
+    Value: !Ref ServerlessDeploymentBucket
+    Export:
+      Name: !Sub sls-${AWS::StackName}-ServerlessDeploymentBucketName

@@ -34,6 +34,9 @@ jobs:
        - name: Run tests
          run: npm test
 
+       - name: Lint CloudFormation template
+         run: pipx run --spec 'cfn-lint>=1,<2' cfn-lint cloudformation.yml
+
        - uses: codecov/codecov-action@v7
          with:
            token: ${{ secrets.CODECOV_TOKEN }}
@@ -115,18 +118,42 @@ jobs:
       - name: Install node packages
         run: npm ci --omit=dev --no-audit
 
-      - name: serverless deploy
-        run: npx serverless deploy --stage ${{ matrix.env }}
+      # Stack name and STAGE tag match what Serverless Framework v3 used to deploy, so the existing stack is updated in place
+      - name: Deploy AWS CloudFormation stack
+        run: |
+          aws cloudformation deploy \
+            --stack-name "$STACK_NAME" \
+            --template-file cloudformation.yml \
+            --parameter-overrides "Stage=$STAGE" \
+            --capabilities CAPABILITY_IAM CAPABILITY_NAMED_IAM \
+            --tags "STAGE=$STAGE" \
+            --no-fail-on-empty-changeset
         env:
+          STAGE: ${{ matrix.env }}
+          STACK_NAME: realtime-changes-${{ matrix.env }}-${{ matrix.env }}
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION }}
 
-      - name: Put AWS credentials as Cloudflare Workers vars in wrangler.toml
+      - name: Put AWS stack outputs as Cloudflare Workers vars in wrangler.toml
         run: |
-          echo -e "\n[env.${{ matrix.env }}.vars]" >> wrangler.toml
-          grep -v ServerlessDeploymentBucketName vars-${{ matrix.env }}.toml >> wrangler.toml
-          rm vars-${{ matrix.env }}.toml
+          VARS=$(
+            aws cloudformation describe-stacks --stack-name "$STACK_NAME" --output text \
+              --query "Stacks[0].Outputs[?OutputKey!='ServerlessDeploymentBucketName'].[OutputKey,OutputValue]" \
+            | awk -F '\t' '{ printf "%s = \"%s\"\n", $1, $2 }'
+          )
+          if ! grep -q '^AwsAccessKeyId = ' <<< "$VARS"; then
+            echo "Stack $STACK_NAME has no expected outputs"
+            exit 1
+          fi
+          echo -e "\n[env.$STAGE.vars]" >> wrangler.toml
+          echo "$VARS" >> wrangler.toml
+        env:
+          STAGE: ${{ matrix.env }}
+          STACK_NAME: realtime-changes-${{ matrix.env }}-${{ matrix.env }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION }}
 
       - name: Get AWS Secret for put into wrangler
         id: aws_secret
