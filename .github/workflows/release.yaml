@@ -132,6 +132,15 @@ jobs:
             echo "No legacy Serverless deployment bucket in stack $STACK_NAME"
             exit 0
           fi
+          # The bucket may already be deleted outside of CloudFormation; the stack update then just drops the resource
+          if ! HEAD_BUCKET=$(aws s3api head-bucket --bucket "$LEGACY_BUCKET" 2>&1); then
+            if grep -qE '\(404\)|NoSuchBucket|Not Found' <<< "$HEAD_BUCKET"; then
+              echo "Legacy Serverless deployment bucket $LEGACY_BUCKET doesn't exist anymore, nothing to empty"
+              exit 0
+            fi
+            echo "$HEAD_BUCKET"
+            exit 1
+          fi
           echo "Emptying legacy Serverless deployment bucket $LEGACY_BUCKET"
           aws s3 rm "s3://$LEGACY_BUCKET" --recursive
           echo "LEGACY_BUCKET=$LEGACY_BUCKET" >> "$GITHUB_ENV"
