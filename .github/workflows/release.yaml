@@ -12,7 +12,7 @@ jobs:
     outputs:
       environments: ${{ steps.environments.outputs.ENVIRONMENTS }}
     steps:
-       - uses: actions/checkout@v4
+       - uses: actions/checkout@v7
        - name: Use Node.js 29.x
          uses: actions/setup-node@v4
          with:
@@ -98,7 +98,7 @@ jobs:
       matrix:
         env: ${{fromJson(needs.test.outputs.environments)}}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Use Node.js 20.x
         uses: actions/setup-node@v4
         with:
