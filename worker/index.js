@@ -31,6 +31,16 @@ async function sendMessage(postData, headers) {
         form: postData.form,
     }
 
+    // A hint from the browser, and anyone can post here: pass it only when it is an object of strings.
+    // The consumer reads anything else as not sent, and so does this: a part of it would claim that the rest did not change.
+    let previousValues = postData.previousValues
+    if (
+        previousValues && typeof previousValues === 'object' && !Array.isArray(previousValues)
+        && Object.values(previousValues).every((value) => typeof value === 'string')
+    ) {
+        eventData.formPreviousValues = previousValues
+    }
+
     return clientSqs.send(new SendMessageCommand({
         // use wrangler secrets to provide this global variable
         QueueUrl: AwsSqsQueueUrl,
