@@ -18,6 +18,24 @@ const GetMutationObserverMock = function () {
     return MutationObserverMock;
 }
 
+/* body of the last event posted to the endpoint */
+const lastPostedEvent = function () {
+    expect(fetch.mock.lastCall[1].method).toBe("POST");
+    return JSON.parse(fetch.mock.lastCall[1].body);
+}
+
+/* load the score journal page and connect lib */
+const setupEditScoresPage = async function () {
+    document.body.innerHTML = await readFile(__dirname +  "/html/edit-scores.html", {encoding:'utf8'});
+    document.body.querySelector('form').submit = () => {}
+
+    fetch.mockResponse(null);
+    document.addEventListener = jest.fn()
+    window.$ = global.$ = window.jQuery = global.jQuery = require('jquery')
+    require("../src/capture.js");
+    fetch.mockClear();
+}
+
 
 /* end mock of MutationObserver */
 test('Edit scores', async () => {
@@ -95,9 +113,11 @@ test('Edit scores', async () => {
         "AddEstim":"0",
     };
 
+    // nothing changed: the hidden "AddEstim" ("" -> "0", set by the button's onclick) is not a change
     let expectedPost = {
         hasChanges: false,
         form: expectedForm,
+        previousValues: {},
     }
 
     // base HTML of page
@@ -136,9 +156,28 @@ test('Edit scores', async () => {
     // emulate change of input and check that Lib send event to endpoint
     fetch.mockClear();
 
+    const setInput = function (name, value) {
+        expectedForm[name] = value;
+        document.querySelector('[name="' + name + '"]').value = value;
+    }
+
+    // a score is set, a score is changed, a score is cleared
+    setInput("st110030_2-999999", "3");
+    setInput("st110044_1-999999", "5");
+    setInput("st110054_1-999999", "");
+    // a score is changed and then changed back to its initial value
+    setInput("st110030_1-999999", "4");
+    setInput("st110030_1-999999", "");
+    // a hidden input is changed
+    setInput("d2", "19.12.2022");
+
     expectedPost.hasChanges = true;
-    expectedForm["st110030_2-999999"] = "3";
-    document.querySelector('[name="st110030_2-999999"]').value = "3";
+    // only the changed visible fields, with the values they had when the form was set up, in form order
+    expectedPost.previousValues = {
+        "st110030_2-999999": "",
+        "st110044_1-999999": "-11",
+        "st110054_1-999999": "нб/нп",
+    };
 
 
     // emulate click on button and check that Lib send event to endpoint
@@ -156,6 +195,62 @@ test('Edit scores', async () => {
         keepalive: true,
         mode: "no-cors",
     });
+    expect(lastPostedEvent().previousValues).toStrictEqual(expectedPost.previousValues);
+});
+
+test('Edit scores: a field missing from the initial form data had ""', async () => {
+    await setupEditScoresPage();
+
+    // an input added after the form was set up
+    let addedInput = document.createElement('input');
+    addedInput.type = 'text';
+    addedInput.name = 'st110099_1-999999';
+    addedInput.value = '5';
+    document.querySelector('#reg').appendChild(addedInput);
+
+    document.querySelector('[type=submit]').dispatchEvent(new MouseEvent('click'));
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    let postedEvent = lastPostedEvent();
+    expect(postedEvent.hasChanges).toBe(true);
+    expect(postedEvent.form['st110099_1-999999']).toBe('5');
+    expect(postedEvent.previousValues).toStrictEqual({
+        'st110099_1-999999': '',
+    });
+});
+
+test('Edit scores: a field missing from the initial form data and still empty did not change', async () => {
+    await setupEditScoresPage();
+
+    // an input added after the form was set up, left empty
+    let addedInput = document.createElement('input');
+    addedInput.type = 'text';
+    addedInput.name = 'st110099_2-999999';
+    addedInput.value = '';
+    document.querySelector('#reg').appendChild(addedInput);
+
+    document.querySelector('[type=submit]').dispatchEvent(new MouseEvent('click'));
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    let postedEvent = lastPostedEvent();
+    // hasChanges keeps its rule: the form differs from the one set up
+    expect(postedEvent.hasChanges).toBe(true);
+    expect(postedEvent.previousValues).toStrictEqual({});
+});
+
+test('Edit scores: no previousValues without initial form data', async () => {
+    await setupEditScoresPage();
+
+    // the form was not captured when it was set up: nothing is known about what changed
+    delete document.querySelector('#reg')['__initialFormData__'];
+
+    document.querySelector('[type=submit]').dispatchEvent(new MouseEvent('click'));
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    let postedEvent = lastPostedEvent();
+    expect(postedEvent.hasChanges).toBe(true);
+    expect(postedEvent.form['st110044_1-999999']).toBe('-11');
+    expect(postedEvent).not.toHaveProperty('previousValues');
 });
 
 
@@ -179,6 +274,7 @@ test('Create lesson', async () => {
     let expectedPost = {
         hasChanges: false,
         form: expectedForm,
+        previousValues: {},
     }
 
     // base HTML of page
@@ -242,6 +338,7 @@ test('Edit lesson', async () => {
     let expectedPost = {
         hasChanges: false,
         form: expectedForm,
+        previousValues: {},
     }
 
     // base HTML of page
@@ -295,6 +392,7 @@ test('Delete lesson', async () => {
         "course":"undefined",
     };
 
+    // the link has no initial form data: nothing is known about what changed, so no previousValues
     let expectedPost = {
         hasChanges: true,
         form: expectedForm,
@@ -343,6 +441,7 @@ test('Delete lesson', async () => {
         keepalive: true,
         mode: "no-cors",
     });
+    expect(lastPostedEvent()).not.toHaveProperty('previousValues');
 });
 
 

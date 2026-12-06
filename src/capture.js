@@ -3,19 +3,27 @@
     const initialFromDataKey = '__initialFormData__'
 
     /**
-     * @param {FormData} formData
+     * previousValues maps each changed field to the value it had when the form was set up.
+     * Without initialFormData nothing is known, so it stays undefined and JSON.stringify drops the key.
+     *
+     * @param {FormData|URLSearchParams} formData
      * @param {FormData|null} initialFormData
      * @param {string[]} hiddenInputsNames
      * @returns {Promise<Response>}
      */
     const submitEvent = function (formData, initialFormData, hiddenInputsNames) {
         let hasChanges = !initialFormData;
+        let previousValues = initialFormData ? {} : undefined;
         hiddenInputsNames = hiddenInputsNames || []
         if (initialFormData) {
             for (let [key, value] of formData.entries()) {
                 if (initialFormData.get(key) !== value && !hiddenInputsNames.includes(key)) {
                     hasChanges = true;
-                    break;
+                    // a field that was not in the form when it was set up had no value
+                    let previousValue = initialFormData.has(key) ? initialFormData.get(key) : "";
+                    if (previousValue !== value) {
+                        previousValues[key] = previousValue;
+                    }
                 }
             }
         }
@@ -31,7 +39,8 @@
             cache: "no-cache",
             body: JSON.stringify({
                 "hasChanges": hasChanges,
-                "form": Object.fromEntries(formData.entries())
+                "form": Object.fromEntries(formData.entries()),
+                "previousValues": previousValues
             }),
         })
     }
