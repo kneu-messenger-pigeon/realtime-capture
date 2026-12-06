@@ -256,11 +256,11 @@ jobs:
     needs:
       - put-secrets-into-infisical
     steps:
-      - name: Pigeon App Repository Dispatch
+      - name: Pigeon Deploy Repository Dispatch
         uses: peter-evans/repository-dispatch@v4
         with:
           token: ${{ secrets.TOKEN_TO_RUN_GITHUB_ACTION }}
-          repository: kneu-messenger-pigeon/pigeon-app
+          repository: kneu-messenger-pigeon/pigeon-deploy
           event-type: environments-updated
           client-payload: '{"initiator": "${{ github.event.repository.name }}"}'
 
@@ -269,13 +269,14 @@ jobs:
     needs:
       - put-secrets-into-infisical
     steps:
-      # Pigeon App should be deployed before browser integration tests - they both use same OpenVPN connection to server
+      # Pigeon Deploy should be deployed before browser integration tests - they both use same OpenVPN connection to server
       - name: Sleep for 1 minute
         run: sleep 60
-      - name: Pigeon App Repository Dispatch
+      # the browser tests moved into the pigeon monorepo
+      - name: Pigeon Repository Dispatch
         uses: peter-evans/repository-dispatch@v4
         with:
           token: ${{ secrets.TOKEN_TO_RUN_GITHUB_ACTION }}
-          repository: kneu-messenger-pigeon/realtime-capture-browser-integration-tests
+          repository: kneu-messenger-pigeon/pigeon
           event-type: realtime-capture-deployed
           client-payload: '{"initiator": "${{ github.event.repository.name }}"}'
