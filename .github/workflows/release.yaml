@@ -8,6 +8,15 @@ on:
   # Deploy jobs below are skipped for pull requests.
   pull_request:
 
+# GITHUB_TOKEN reads one file of this repository (put-secrets-into-infisical); nothing writes with it.
+permissions:
+  contents: read
+
+# The jobs that deploy, from deploy-assets on, run in the environment production, which only main may
+# use (Settings > Environments): its secrets (CF_API_TOKEN, INFISICAL_TOKEN, AWS_ACCESS_KEY_ID,
+# AWS_SECRET_ACCESS_KEY, TOKEN_TO_RUN_GITHUB_ACTION) are out of reach of a run on any other branch.
+# One environment for both stages of the matrix: they are deployed with the same credentials. Test stays
+# out of it, since it runs for pull requests, so CODECOV_TOKEN stays a repository secret.
 jobs:
   test:
     name: Test and build node
@@ -47,6 +56,7 @@ jobs:
 
   deploy-assets:
     name: Deploy assets to Cloudflare pages
+    environment: production
     runs-on: ubuntu-latest
     needs: test
     if: github.event_name != 'pull_request'
@@ -95,6 +105,7 @@ jobs:
 
   deploy-cloudflare-worker:
     name: Deploy to AWS and Cloudflare workers
+    environment: production
     runs-on: ubuntu-latest
     needs: test
     if: github.event_name != 'pull_request'
@@ -180,6 +191,7 @@ jobs:
       - test
       - deploy-cloudflare-worker
       - deploy-assets
+    environment: production
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -252,6 +264,7 @@ jobs:
           AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION }}
 
   dispatch-pigeon:
+    environment: production
     runs-on: ubuntu-latest
     needs:
       - put-secrets-into-infisical
@@ -265,6 +278,7 @@ jobs:
           client-payload: '{"initiator": "${{ github.event.repository.name }}"}'
 
   dispatch-browser-integration-tests:
+    environment: production
     runs-on: ubuntu-latest
     needs:
       - put-secrets-into-infisical
