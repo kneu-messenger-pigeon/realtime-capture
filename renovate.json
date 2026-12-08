@@ -1,6 +1,22 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Updates wait 3 days after their release, so that a hijacked release is usually pulled before it is used; GitHub Actions are pinned by digest.",
   "extends": [
-    "config:recommended"
+    "config:recommended",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "minimumReleaseAge": "3 days",
+  "internalChecksFilter": "strict",
+  "packageRules": [
+    {
+      "description": "Actions of this organization are not pinned: their branch moves with every merge into pigeon, and each move would open a PR",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchPackageNames": [
+        "kneu-messenger-pigeon/**"
+      ],
+      "pinDigests": false
+    }
   ]
 }

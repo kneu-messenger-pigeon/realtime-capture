@@ -15,14 +15,14 @@ jobs:
     outputs:
       environments: ${{ steps.environments.outputs.ENVIRONMENTS }}
     steps:
-       - uses: actions/checkout@v7
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
        - name: Use Node.js 26.x
-         uses: actions/setup-node@v7
+         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
          with:
            node-version: 26.x
 
        - name: Cache dependencies
-         uses: actions/cache@v6
+         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
          with:
            path: ~/.npm
            key: npm-${{ hashFiles('package-lock.json') }}
@@ -37,7 +37,7 @@ jobs:
        - name: Lint CloudFormation template
          run: pipx run --spec 'cfn-lint>=1,<2' cfn-lint cloudformation.yml
 
-       - uses: codecov/codecov-action@v7
+       - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
          with:
            token: ${{ secrets.CODECOV_TOKEN }}
 
@@ -53,14 +53,14 @@ jobs:
     outputs:
       capture-public-urls: ${{ steps.capture-public-urls.outputs }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Use Node.js 26.x
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 26.x
 
       - name: Cache dependencies
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.npm
           key: npm-${{ hashFiles('package-lock.json') }}
@@ -82,13 +82,13 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
 
       - name: Purge Cloudflare Pages Cache
-        uses: jakejarvis/cloudflare-purge-action@master
+        uses: jakejarvis/cloudflare-purge-action@eee6dba0236093358f25bb1581bd615dc8b3d8e3 # master
         env:
           CLOUDFLARE_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CLOUDFLARE_ZONE: ${{ vars.CLOUDFLARE_ZONE }}
 
       - name: Save public urls as artifacts
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: public-urls
           path: public-urls
@@ -102,14 +102,14 @@ jobs:
       matrix:
         env: ${{fromJson(needs.test.outputs.environments)}}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Use Node.js 26.x
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 26.x
 
       - name: Cache dependencies
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.npm
           key: npm-${{ hashFiles('package-lock.json') }}
@@ -186,7 +186,7 @@ jobs:
         env: ${{fromJson(needs.test.outputs.environments)}}
     steps:
       - name: Download public urls from artifacts
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: public-urls
           path: public-urls
@@ -257,7 +257,7 @@ jobs:
       - put-secrets-into-infisical
     steps:
       - name: Pigeon Deploy Repository Dispatch
-        uses: peter-evans/repository-dispatch@v4
+        uses: peter-evans/repository-dispatch@28959ce8df70de7be546dd1250a005dd32156697 # v4
         with:
           token: ${{ secrets.TOKEN_TO_RUN_GITHUB_ACTION }}
           repository: kneu-messenger-pigeon/pigeon-deploy
@@ -274,7 +274,7 @@ jobs:
         run: sleep 60
       # the browser tests moved into the pigeon monorepo
       - name: Pigeon Repository Dispatch
-        uses: peter-evans/repository-dispatch@v4
+        uses: peter-evans/repository-dispatch@28959ce8df70de7be546dd1250a005dd32156697 # v4
         with:
           token: ${{ secrets.TOKEN_TO_RUN_GITHUB_ACTION }}
           repository: kneu-messenger-pigeon/pigeon
