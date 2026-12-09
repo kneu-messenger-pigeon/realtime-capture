@@ -2,6 +2,19 @@
     const eventEndpoint = "https://{WORKER_HOST}/";
     const initialFromDataKey = '__initialFormData__'
 
+    // The fields of the journal forms and of the delete-lesson link that the consumer requires
+    // (isValidEventForm of pkg/dekanatevents): the form action, the lesson and the discipline.
+    // Other forms with the id "reg", such as the semester grades of an exam (n=2, no lesson),
+    // are not sent: the consumer could only drop them.
+    const requiredFields = ['n', 'prti', 'prt']
+
+    // A form submitted the plain way, by its submit button with no script of the page in between,
+    // runs captureRegForm three times: for the click on the button, for the submit event and for
+    // jQuery's submit, each with an event object of its own. The same post again within this time
+    // is that same save, and is not sent.
+    const repeatWindowMs = 2000
+    let lastPost = {body: null, time: 0}
+
     /**
      * previousValues maps each changed field to the value it had when the form was set up.
      * Without initialFormData nothing is known, so it stays undefined and JSON.stringify drops the key.
@@ -9,9 +22,13 @@
      * @param {FormData|URLSearchParams} formData
      * @param {FormData|null} initialFormData
      * @param {string[]} hiddenInputsNames
-     * @returns {Promise<Response>}
+     * @returns {Promise<Response>|undefined} undefined when nothing is sent
      */
     const submitEvent = function (formData, initialFormData, hiddenInputsNames) {
+        if (!requiredFields.every((field) => formData.has(field))) {
+            return;
+        }
+
         let hasChanges = !initialFormData;
         let previousValues = initialFormData ? {} : undefined;
         hiddenInputsNames = hiddenInputsNames || []
@@ -28,6 +45,17 @@
             }
         }
 
+        let body = JSON.stringify({
+            "hasChanges": hasChanges,
+            "form": Object.fromEntries(formData.entries()),
+            "previousValues": previousValues
+        })
+        let now = Date.now()
+        if (body === lastPost.body && now - lastPost.time < repeatWindowMs) {
+            return;
+        }
+        lastPost = {body: body, time: now}
+
         return fetch(eventEndpoint, {
             method: "POST",
             mode: "no-cors",
@@ -37,11 +65,7 @@
             keepalive: true,
             credentials: "omit",
             cache: "no-cache",
-            body: JSON.stringify({
-                "hasChanges": hasChanges,
-                "form": Object.fromEntries(formData.entries()),
-                "previousValues": previousValues
-            }),
+            body: body,
         })
     }
 
