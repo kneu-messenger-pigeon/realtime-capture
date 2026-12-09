@@ -263,7 +263,8 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION }}
 
-  dispatch-pigeon:
+  dispatch-pigeon-deploy:
+    name: Dispatch pigeon-deploy
     environment: production
     runs-on: ubuntu-latest
     needs:
@@ -283,9 +284,8 @@ jobs:
     needs:
       - put-secrets-into-infisical
     steps:
-      # Pigeon Deploy should be deployed before browser integration tests - they both use same OpenVPN connection to server
-      - name: Sleep for 1 minute
-        run: sleep 60
+      # No wait for pigeon-deploy: environments-updated runs there only Deploy production, not the integration
+      # test that shares the SQS queue of the browser tests, and each connects with a VPN client of its own.
       # the browser tests moved into the pigeon monorepo
       - name: Pigeon Repository Dispatch
         uses: peter-evans/repository-dispatch@28959ce8df70de7be546dd1250a005dd32156697 # v4
