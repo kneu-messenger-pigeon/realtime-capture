@@ -445,6 +445,82 @@ test('Delete lesson', async () => {
 });
 
 
+/* number of events posted to the endpoint since the last fetch.mockClear() */
+const postedEventsCount = function () {
+    return fetch.mock.calls.filter((call) => call[1].method === "POST").length;
+}
+
+/* stop the navigation of a plain submit, which jsdom does not implement; runs after the handlers of the lib */
+const stopNavigation = function (form) {
+    form.addEventListener('submit', (e) => e.preventDefault());
+}
+
+describe('Forms the consumer would drop and repeated posts', () => {
+    // the next tests load capture.js without a form
+    afterEach(() => {
+        document.body.innerHTML = '';
+    });
+
+    test('Semester points: a form without a lesson is not sent', async () => {
+        // the form of the semester grades of an exam: n=2, no prti, a plain submit button
+        document.body.innerHTML = await readFile(__dirname +  "/html/semester-points-form.html", {encoding:'utf8'});
+
+        fetch.mockResponse(null);
+        document.addEventListener = jest.fn()
+        window.$ = global.$ = window.jQuery = global.jQuery = require('jquery')
+        require("../src/capture.js");
+        fetch.mockClear();
+
+        let form = document.querySelector('#reg');
+        form.submit = () => {}
+        stopNavigation(form);
+        let inputs = document.querySelectorAll('[name^="st_"]');
+        inputs[0].value = "90";
+
+        // the click on the button submits the form: captureRegForm runs for the click, the submit event and jQuery's submit
+        document.querySelector('[type=submit]').dispatchEvent(new MouseEvent('click'));
+        // and for a submit by a script of the page
+        window.jQuery(form).trigger('submit');
+
+        expect(fetch).not.toHaveBeenCalled();
+    });
+
+    test('Edit scores: a plain submit is sent once', async () => {
+        await setupEditScoresPage();
+
+        // a submit button with no script of the page: the click submits the form
+        let button = document.querySelector('[type=submit]');
+        button.removeAttribute('onclick');
+        stopNavigation(document.querySelector('#reg'));
+
+        let dateNow = jest.spyOn(Date, 'now').mockReturnValue(1000000);
+        try {
+            button.dispatchEvent(new MouseEvent('click'));
+            expect(postedEventsCount()).toBe(1);
+            let firstPost = fetch.mock.lastCall[1].body;
+
+            // the same save, posted again within 2 seconds: a second click
+            dateNow.mockReturnValue(1000000 + 1999);
+            button.dispatchEvent(new MouseEvent('click'));
+            expect(postedEventsCount()).toBe(1);
+
+            // after 2 seconds the same form is a new save
+            dateNow.mockReturnValue(1000000 + 1999 + 2000);
+            button.dispatchEvent(new MouseEvent('click'));
+            expect(postedEventsCount()).toBe(2);
+            expect(fetch.mock.lastCall[1].body).toBe(firstPost);
+
+            // a form that changed is a new save at once
+            document.querySelector('[name="st110030_2-999999"]').value = "3";
+            button.dispatchEvent(new MouseEvent('click'));
+            expect(postedEventsCount()).toBe(3);
+            expect(lastPostedEvent().previousValues).toStrictEqual({"st110030_2-999999": ""});
+        } finally {
+            dateNow.mockRestore();
+        }
+    });
+});
+
 
 
 test('Load libs', async () => {
