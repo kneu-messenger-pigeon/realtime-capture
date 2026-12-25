@@ -6,3 +6,4 @@ node_modules/
 coverage
 .tmp.start.env-vars
 .tmp.finish.env-vars
+.wrangler/
