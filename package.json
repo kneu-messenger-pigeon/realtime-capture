@@ -26,5 +26,25 @@
   "dependencies": {
     "@aws-sdk/client-sqs": "^3.354.0",
     "wrangler": "^4.171.0"
+  },
+  "overrides": {
+    "babel-preset-current-node-syntax": {
+      "@babel/core": "$@babel/core"
+    },
+    "glob": "^15.0.0",
+    "test-exclude": {
+      ".": "^8.0.0",
+      "minimatch": "^11.0.8"
+    },
+    "jest-environment-jsdom": {
+      "jsdom": "^31.0.0",
+      "@types/jsdom": "^30.0.0"
+    }
+  },
+  "allowScripts": {
+    "@parcel/watcher": false,
+    "esbuild": false,
+    "fsevents": false,
+    "workerd": false
   }
 }
