@@ -1,0 +1,54 @@
+name: Test
+
+on:
+  # Run tests on PRs (incl. Renovate) so broken dependency updates are caught before merge.
+  pull_request:
+  # release.yaml runs the same tests before it deploys main.
+  workflow_call:
+    outputs:
+      environments:
+        description: JSON list of the environments in wrangler.toml
+        value: ${{ jobs.test.outputs.environments }}
+    secrets:
+      CODECOV_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test and build node
+    runs-on: ubuntu-latest
+    outputs:
+      environments: ${{ steps.environments.outputs.ENVIRONMENTS }}
+    steps:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+       - name: Use Node.js 26.x
+         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+         with:
+           node-version: 26.x
+
+       - name: Cache dependencies
+         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+         with:
+           path: ~/.npm
+           key: npm-${{ hashFiles('package-lock.json') }}
+           restore-keys: npm-
+
+       - name: Install node packages
+         run: npm ci --no-audit
+
+       - name: Run tests
+         run: npm test
+
+       - name: Lint CloudFormation template
+         run: pipx run --spec 'cfn-lint>=1,<2' cfn-lint cloudformation.yml
+
+       - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+         with:
+           token: ${{ secrets.CODECOV_TOKEN }}
+
+       - id: environments
+         name: Get environments list
+         run: echo "ENVIRONMENTS=$(./get-environments.js)" >> $GITHUB_OUTPUT
