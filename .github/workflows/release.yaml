@@ -87,6 +87,8 @@ jobs:
 
       - name: Deploy assets to cloudflare
         run: |
+          # wrangler.toml describes the Worker, not the Pages project
+          rm wrangler.toml
           npx wrangler pages deploy public/ --project-name=${{ vars.CLOUDFLARE_ASSETS_PROJECT}} --commit-dirty=true
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
