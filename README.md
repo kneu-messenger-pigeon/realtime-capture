@@ -7,7 +7,7 @@ document.head.append(
     Object.assign(
         document.createElement("script"),
         {
-          src: "https://dekanat.pp.ua/prod/capture.js",
+          src: "https://realtime-assets.kneu.edu.ua/prod/capture.js",
           defer: true,
         }
     )
@@ -17,7 +17,7 @@ document.head.append(
 
 one line: 
 ```javascript
-document.head.append(Object.assign(document.createElement("script"),{src:"https://dekanat.pp.ua/prod/capture.js",defer:true}));
+document.head.append(Object.assign(document.createElement("script"),{src:"https://realtime-assets.kneu.edu.ua/prod/capture.js",defer:true}));
 ```
 
 ## What is sent
